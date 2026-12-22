@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>台南料理王</title>
+<style>
+html,body{margin:0;height:100%;background:#120e1a;overflow:hidden;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.scene{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;transition:opacity .5s}
+.scene[hidden]{display:none}
+.scene.out{opacity:0}
+.box{position:relative;container-type:size;box-shadow:0 0 40px #000}
+.box>img{display:block;width:100%;height:100%;image-rendering:pixelated}
+canvas.t{position:absolute;left:50%;translate:-50% 0;image-rendering:pixelated;pointer-events:none}
+
+/* 封面 */
+#art{width:min(96vw,96dvh);aspect-ratio:1}
+/* PLAY GAME：和火箭遊戲同一張按鈕圖、同樣按下去會往下壓 */
+#play{position:absolute;left:50%;top:79.5%;translate:-50% -50%;width:56%;aspect-ratio:638/104;padding:0;border:0;background:url(media/play.png) 0 0/100% 100% no-repeat;font-size:0;cursor:pointer;image-rendering:pixelated}
+#play:active{translate:-50% calc(-50% + .5vmin)}
+#play:focus-visible,.btn:focus-visible{outline:3px solid #fff;outline-offset:6px}
+
+/* 煮鍋（直式） */
+#pot{height:min(100dvh,calc(100vw*463/262));aspect-ratio:262/463}
+/* 題目：白底招牌，秒數放大、橘色 */
+.sign{position:absolute;left:50%;translate:-50% 0;background:#fff;border:.6cqh solid #14121e;box-shadow:0 .8cqh 0 #14121e;display:flex;align-items:center;justify-content:center;image-rendering:pixelated}
+.sign canvas{display:block;image-rendering:pixelated}
+#ask{top:2.6cqh;padding:.9cqh 4cqw;gap:1.6cqw}
+#ask .s{height:3.8cqh}
+#ask .n{height:6.6cqh}
+/* 計時：大字白色、棕色外框，「秒」小一號 */
+#clock{position:absolute;left:0;right:0;top:15.5cqh;display:flex;align-items:flex-end;justify-content:center;gap:1cqw;pointer-events:none}
+#clock canvas{display:block;image-rendering:pixelated}
+#num{height:12cqh}
+#unit{height:6.4cqh;margin-bottom:1.2cqh}
+/* 提示：底部白色小標籤 */
+#hint{bottom:2.6cqh;padding:.7cqh 3cqw;border-width:.45cqh;box-shadow:0 .5cqh 0 #14121e;transition:opacity .3s}
+#hint canvas{height:2.6cqh}
+
+/* 料理出爐 */
+#plate{height:min(100dvh,calc(100vw*1445/1089));aspect-ratio:1089/1445}
+#done{top:3cqh;height:7.5cqh}
+#card{position:absolute;left:50%;top:13cqh;translate:-50% 0;width:78cqw;padding:2.2cqh 0 2.6cqh;background:#fff;border:.7cqh solid #14121e;box-shadow:0 .9cqh 0 #14121e;display:flex;flex-direction:column;align-items:center;gap:1.4cqh}
+#card canvas{display:block;image-rendering:pixelated}
+#line1{height:3.4cqh}
+#line2{height:4.2cqh}
+#gap{height:5.2cqh}
+#stars{height:6.6cqh}
+/* 回到主頁：照火箭遊戲的白底黑字按鈕，上半一般、下半按下 */
+.btn{position:absolute;left:50%;translate:-50% 0;bottom:3cqh;width:40cqw;aspect-ratio:176/74;padding:0;border:0;cursor:pointer;background:url(media/btn_home.png) 0 0/100% 200% no-repeat;image-rendering:pixelated;font-size:0}
+.btn:active{background-position-y:100%}
+#open{bottom:1.8cqh;width:26cqw;background-image:url(media/btn_menu.png)}
+
+/* 菜色總覽 */
+#menu{display:block;overflow-y:auto;background:#5a2e12;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+#menu[hidden]{display:none}
+#menu header{padding:22px 16px 16px;display:flex;justify-content:center}
+#menu header canvas{height:56px;image-rendering:pixelated}
+#list{max-width:1080px;margin:0 auto;padding:0 16px calc(116px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:20px}
+#list article{background:#fff;border:5px solid #14121e;box-shadow:0 6px 0 #14121e;color:#14121e}
+#list img{display:block;width:100%;aspect-ratio:440/270;border-bottom:5px solid #14121e}
+#list h2{margin:12px 14px 4px;font-size:24px;font-weight:900;color:#a8370a}
+#list p{margin:0 14px 16px;font-size:16px;line-height:1.6;font-weight:700}
+#menu footer{position:fixed;left:0;right:0;bottom:0;height:calc(84px + env(safe-area-inset-bottom));background:#5a2e12;border-top:5px solid #14121e}
+#back{top:9px;bottom:auto;width:150px}
+</style></head>
+<body>
+<section class="scene" id="cover"><div class="box" id="art"><img src="media/cover.webp" alt="台南料理王"><button id="play">PLAY GAME</button><button class="btn" id="open">菜色總覽</button></div></section>
+
+<section class="scene out" id="cook" hidden><div class="box" id="pot"><img src="media/cook.webp" alt="煮東西">
+  <div class="sign" id="ask"><canvas class="s" id="ask1"></canvas><canvas class="n" id="ask2"></canvas><canvas class="s" id="ask3"></canvas></div>
+  <div id="clock"><canvas id="num"></canvas><canvas id="unit"></canvas></div>
+  <div class="sign" id="hint"><canvas id="hint1"></canvas></div>
+</div></section>
+
+<section class="scene out" id="dish" hidden><div class="box" id="plate"><img id="food" alt="">
+  <canvas class="t" id="done"></canvas>
+  <div id="card"><canvas id="line1"></canvas><canvas id="gap"></canvas><canvas id="stars"></canvas><canvas id="line2"></canvas></div>
+  <button class="btn" id="home">回到主頁</button>
+</div></section>
+
+<section class="scene out" id="menu" hidden><header><canvas id="mtitle"></canvas></header><div id="list"></div><footer><button class="btn" id="back">回到主頁</button></footer></section>
+
+<script>
+/* ---- 可以調的數字 ---- */
+const GAME={
+  min:5, max:15,              // 題目秒數：每次隨機 5～15 秒（整數）
+  wait:3000,                  // 按下暫停後，停 3 秒才出菜
+  stars:[.1,.3,.6,1.0],       // 差幾秒以內給 5、4、3、2 星，超過給 1 星
+};
+
+/* 菜色：檔名、名稱、介紹。每局隨機出一道，不會連續兩次一樣 */
+const DISHES=[
+  ['shrimp','鳳梨蝦球','酥炸蝦球裹上滑順美乃滋，配上酸甜鳳梨。'],
+  ['pork','鳳梨咕咾肉','外酥內嫩的豬肉，與鳳梨、彩椒一起裹上酸甜醬汁。'],
+  ['beef','蔥爆牛肉','大火快炒牛肉與青蔥，鹹香下飯。'],
+  ['belly','紅燒肉','五花肉慢燉到軟嫩入味，配溏心蛋與青江菜。'],
+  ['fish','清蒸魚','整尾鮮魚清蒸，鋪上薑絲、蔥花與辣椒，淋上醬汁。'],
+  ['tofu','麻婆豆腐','嫩豆腐與肉末煮進麻辣紅醬，撒上蔥花。'],
+  ['ribs','糖醋排骨','排骨裹上濃亮的糖醋醬，與彩椒、鳳梨同炒。'],
+  ['hotpot','酸菜白肉鍋','五花肉片、酸白菜、香菇與豆腐，熱騰騰一鍋。'],
+  ['chicken','宮保雞丁','雞丁與乾辣椒、花生快炒，香辣帶勁。'],
+];
+
+const $=id=>document.getElementById(id), sleep=ms=>new Promise(r=>setTimeout(r,ms));
+new Image().src='media/btn_home.png';   // 先載好後面的畫面
+
+/* 字：和火箭遊戲一樣，硬邊像素字、深藍粗外框（rim）或白底上的黑字 */
+function letters(c,text,size,rim=true,ink=''){
+  const font='900 '+size+'px "Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif', P=rim?6:1, g=c.getContext('2d');
+  const mask=(t,col)=>{ const m=document.createElement('canvas'), x=m.getContext('2d',{willReadFrequently:true}); x.font=font; m.width=Math.ceil(x.measureText(t).width)+2; m.height=Math.ceil(size*1.3); x.font=font; x.textBaseline='middle'; x.fillStyle=col; x.fillText(t,1,m.height/2); const d=x.getImageData(0,0,m.width,m.height); for(let i=3;i<d.data.length;i+=4) d.data[i]=d.data[i]>110?255:0; x.putImageData(d,0,0); return m };
+  const face=mask(text,ink||(rim?'#fff':'#14121e'));      // 外框用棕色，和 PLAY GAME 一樣
+  c.width=face.width+P*2; c.height=face.height+P*2;
+  if(rim){ const dark=mask(text,'#5a2e12'); for(let y=-4;y<=6;y++) for(let x=-4;x<=4;x++) g.drawImage(dark,P+x,P+y-1) }
+  g.drawImage(face,P,P-1);
+  c.setAttribute('role','img'); c.setAttribute('aria-label',text);
+}
+
+/* 星星：11x11 像素，金色實心或灰色空心 */
+const STAR=['.....#.....','....###....','....###....','###########','.#########.','..#######..','..#######..','.####.####.','.###...###.','.##.....##.','#.........#'];
+function stars(c,n){
+  const S=4, gap=3, w=11+2, g=c.getContext('2d'); c.width=(w*5+gap*4)*S; c.height=w*S; g.clearRect(0,0,c.width,c.height);
+  for(let k=0;k<5;k++){
+    const ox=k*(w+gap), on=k<n;
+    for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,1],[-1,1],[1,-1]]) paint(ox+1+dx,1+dy,'#1c183e');
+    paint(ox+1,1,on?'#ffd75a':'#c9c6d4');
+    if(on) for(let y=0;y<11;y++) for(let x=0;x<11;x++) if(STAR[y][x]==='#'&&y>=7) { g.fillStyle='#f59a2c'; g.fillRect((ox+1+x)*S,(1+y)*S,S,S) }
+  }
+  function paint(ox,oy,col){ g.fillStyle=col; for(let y=0;y<11;y++) for(let x=0;x<11;x++) if(STAR[y][x]==='#') g.fillRect((ox+x)*S,(oy+y)*S,S,S) }
+  c.setAttribute('role','img'); c.setAttribute('aria-label',n+' 星好評');
+}
+
+/* 畫面切換：淡出、淡入 */
+async function go(from,to){
+  $(from).classList.add('out'); await sleep(500); $(from).hidden=true;
+  $(to).hidden=false; await sleep(30); $(to).classList.remove('out'); await sleep(500);
+}
+
+/* ---- 遊戲流程 ---- */
+let state='cover', dish=null, target=0, t0=0, stopped=0, raf=0;
+const ready=i=>Promise.race([i.decode().catch(()=>{}),sleep(8000)]);      // 等圖載好，最多 8 秒
+const fmt=s=>s.toFixed(2);
+function clock(big,small){ letters($('num'),big,150); $('unit').hidden=!small; if(small) letters($('unit'),small,80) }
+
+$('play').onclick=async()=>{
+  if(state!=='cover') return; state='intro';
+  target=GAME.min+Math.floor(Math.random()*(GAME.max-GAME.min+1));
+  letters($('ask1'),'料理再過',56,false); letters($('ask2'),String(target),96,false,'#c2410c'); letters($('ask3'),'秒即將起鍋',56,false);
+  let d; do d=DISHES[Math.floor(Math.random()*DISHES.length)]; while(d===dish); dish=d;
+  $('food').src='media/'+d[0]+'.webp'; $('food').alt=d[1];            // 計時的時候先把這道菜載好
+  clock('準備',''); letters($('hint1'),'計時開始後，按空白鍵（手機點畫面）停止',40,false);
+  $('hint').style.opacity=1;
+  await ready(document.querySelector('#pot img')); await go('cover','cook');
+  await sleep(1400); clock('開始！',''); await sleep(700);
+  state='run'; t0=performance.now(); tick();
+};
+function tick(){ if(state!=='run') return; clock(fmt((performance.now()-t0)/1000),'秒'); raf=requestAnimationFrame(tick) }
+
+async function stop(){
+  if(state!=='run') return; state='stopped';
+  stopped=(performance.now()-t0)/1000; cancelAnimationFrame(raf);
+  clock(fmt(stopped),'秒'); $('hint').style.opacity=0;
+  await sleep(GAME.wait);                                   // 停 3 秒
+  const gap=Math.abs(stopped-target), n=1+GAME.stars.filter(v=>gap<=v).length;
+  letters($('done'),'料理出爐！'+dish[1],96);
+  letters($('line1'),'目標 '+target+' 秒　你停在 '+fmt(stopped)+' 秒',40,false);
+  letters($('gap'),'與實際秒數差 '+fmt(gap)+' 秒',64,false,'#c2410c');
+  stars($('stars'),n); letters($('line2'),n+' 星好評',48,false);
+  await ready($('food')); await go('cook','dish'); state='dish';
+}
+addEventListener('keydown',e=>{ if(e.code==='Space'&&['intro','run','stopped'].includes(state)){ e.preventDefault(); if(!e.repeat) stop() } });
+$('cook').addEventListener('pointerdown',stop);
+
+$('home').onclick=async()=>{ if(state!=='dish') return; state='home'; await go('dish','cover'); state='cover' };
+
+/* 菜色總覽 */
+letters($('mtitle'),'菜色總覽',64);
+$('open').onclick=async()=>{
+  if(state!=='cover') return; state='menu';
+  if(!$('list').children.length) $('list').innerHTML=DISHES.map(d=>`<article><img src="media/${d[0]}_s.webp" alt="${d[1]}"><h2>${d[1]}</h2><p>${d[2]}</p></article>`).join('');
+  $('menu').scrollTop=0; await go('cover','menu');
+};
+$('back').onclick=async()=>{ if(state!=='menu') return; state='home'; await go('menu','cover'); state='cover' };
+</script>
+</body></html>
